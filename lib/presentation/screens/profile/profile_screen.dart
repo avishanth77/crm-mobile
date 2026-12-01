@@ -127,22 +127,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.dns_outlined, color: AppColors.secondary),
-              title: const Text(
-                'Connected Server',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                auth.serverUrl,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          ),
           const SizedBox(height: 20),
           OutlinedButton.icon(
             onPressed: _handleLogout,

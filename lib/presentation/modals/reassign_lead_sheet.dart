@@ -134,7 +134,7 @@ class _ReassignLeadSheetState extends ConsumerState<ReassignLeadSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Reassign Lead (Admin)',
+                        'Reassign Lead',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,

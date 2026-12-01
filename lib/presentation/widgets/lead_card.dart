@@ -113,24 +113,31 @@ class LeadCard extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.phone_outlined,
-                        size: 13,
-                        color: AppColors.textMuted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        lead.phone.isNotEmpty ? lead.phone : 'No phone',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.phone_outlined,
+                          size: 13,
+                          color: AppColors.textMuted,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            lead.phone.isNotEmpty ? lead.phone : 'No phone',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  if (lead.expectedValue > 0)
+                  if (lead.expectedValue > 0) ...[
+                    const SizedBox(width: 8),
                     Text(
                       AppFormatters.currency(lead.expectedValue),
                       style: const TextStyle(
@@ -139,6 +146,7 @@ class LeadCard extends ConsumerWidget {
                         color: AppColors.primaryDark,
                       ),
                     ),
+                  ],
                 ],
               ),
             ],

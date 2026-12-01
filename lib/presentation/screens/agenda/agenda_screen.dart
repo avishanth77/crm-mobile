@@ -23,6 +23,7 @@ class AgendaScreen extends ConsumerStatefulWidget {
 class _AgendaScreenState extends ConsumerState<AgendaScreen> {
   List<Followup> _followups = const [];
   bool _isLoading = true;
+  String? _fetchError;
 
   @override
   void initState() {
@@ -31,6 +32,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
   }
 
   Future<void> _fetchFollowups() async {
+    setState(() => _fetchError = null);
     try {
       final list = await ref.read(followupRepositoryProvider).getFollowUps();
       if (!mounted) return;
@@ -38,8 +40,18 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
         _followups = list;
         _isLoading = false;
       });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _fetchError = e.message;
+        _isLoading = false;
+      });
     } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() {
+        _fetchError = 'Failed to load follow-ups.';
+        _isLoading = false;
+      });
     }
   }
 
@@ -158,6 +170,35 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
             ),
           ),
           const Divider(),
+          if (_fetchError != null)
+            Container(
+              color: AppColors.dangerBg,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    size: 18,
+                    color: AppColors.danger,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _fetchError!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _fetchFollowups,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: _isLoading
                 ? const Center(

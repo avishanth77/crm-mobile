@@ -212,7 +212,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
                                 _searchQuery.isNotEmpty
                                     ? 'Try adjusting your search criteria.'
                                     : user?.isExecutive == true
-                                        ? 'Logged in as ${user?.email}. Executives only see leads assigned to them.'
+                                        ? 'No leads are currently assigned to you.'
                                         : 'Create a new lead to get started.',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(

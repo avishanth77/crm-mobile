@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../modals/notifications_sheet.dart';
+import '../providers/call_log_provider.dart';
 import '../providers/notification_provider.dart';
 
 class NotificationBell extends ConsumerStatefulWidget {
@@ -12,17 +13,36 @@ class NotificationBell extends ConsumerStatefulWidget {
   ConsumerState<NotificationBell> createState() => _NotificationBellState();
 }
 
-class _NotificationBellState extends ConsumerState<NotificationBell> {
+class _NotificationBellState extends ConsumerState<NotificationBell>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(
       () => ref.read(notificationsProvider.notifier).refreshUnreadCount(),
     );
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.read(notificationsProvider.notifier).refreshUnreadCount();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen<int>(callRefreshTickProvider, (_, __) {
+      ref.read(notificationsProvider.notifier).refreshUnreadCount();
+    });
+
     final unreadCount = ref.watch(
       notificationsProvider.select((s) => s.unreadCount),
     );

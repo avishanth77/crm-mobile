@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/app_feedback.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/core_providers.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -71,15 +69,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         type: FeedbackType.warning,
       );
     }
-  }
-
-  void _openServerSettings() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _ServerSettingsSheet(),
-    );
   }
 
   @override
@@ -271,185 +260,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  TextButton.icon(
-                    onPressed: _openServerSettings,
-                    icon: const Icon(
-                      Icons.dns_outlined,
-                      size: 16,
-                      color: AppColors.textSecondary,
-                    ),
-                    label: Text(
-                      'Server: ${authState.serverUrl}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ServerSettingsSheet extends ConsumerStatefulWidget {
-  const _ServerSettingsSheet();
-
-  @override
-  ConsumerState<_ServerSettingsSheet> createState() =>
-      _ServerSettingsSheetState();
-}
-
-class _ServerSettingsSheetState extends ConsumerState<_ServerSettingsSheet> {
-  late final TextEditingController _urlController;
-  bool _testing = false;
-  String? _statusMsg;
-  bool? _statusOk;
-
-  @override
-  void initState() {
-    super.initState();
-    _urlController = TextEditingController(
-      text: ref.read(authProvider).serverUrl,
-    );
-  }
-
-  @override
-  void dispose() {
-    _urlController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _testConnection() async {
-    setState(() {
-      _testing = true;
-      _statusMsg = null;
-    });
-    final res = await ref
-        .read(authRepositoryProvider)
-        .testConnection(_urlController.text);
-    if (!mounted) return;
-    setState(() {
-      _testing = false;
-      _statusOk = res.success;
-      _statusMsg = res.message;
-    });
-  }
-
-  Future<void> _save() async {
-    await ref
-        .read(authProvider.notifier)
-        .updateServerUrl(_urlController.text);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    AppFeedback.showToast(
-      context,
-      'Server URL updated',
-      type: FeedbackType.success,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Backend Server Settings',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Configure the API base URL for Live Cloud or local development.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _urlController,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                hintText: ApiConstants.liveServerUrl,
-                prefixIcon: Icon(Icons.link_rounded),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () =>
-                    _urlController.text = ApiConstants.liveServerUrl,
-                child: const Text('Reset to Live Cloud Server'),
-              ),
-            ),
-            if (_statusMsg != null) ...[
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: _statusOk == true
-                      ? AppColors.primaryLight
-                      : AppColors.dangerBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  _statusMsg!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _statusOk == true
-                        ? AppColors.primaryDark
-                        : AppColors.danger,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _testing ? null : _testConnection,
-                    child: _testing
-                        ? const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Ping Test'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _save,
-                    child: const Text('Save URL'),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ),
       ),
     );

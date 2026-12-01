@@ -26,6 +26,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   List<Followup> _todayFollowups = const [];
   List<Followup> _overdueFollowups = const [];
   bool _isLoading = true;
+  String? _fetchError;
 
   @override
   void initState() {
@@ -34,16 +35,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   Future<void> _loadData() async {
+    setState(() => _fetchError = null);
     try {
+      final repo = ref.read(followupRepositoryProvider);
       final results = await Future.wait([
-        ref
-            .read(followupRepositoryProvider)
-            .getToday()
-            .catchError((_) => <Followup>[]),
-        ref
-            .read(followupRepositoryProvider)
-            .getOverdue()
-            .catchError((_) => <Followup>[]),
+        repo.getToday(),
+        repo.getOverdue(),
       ]);
 
       if (!mounted) return;
@@ -52,8 +49,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         _overdueFollowups = results[1];
         _isLoading = false;
       });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _fetchError = e.message;
+        _isLoading = false;
+      });
     } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() {
+        _fetchError = 'Unable to load follow-ups. Pull to refresh or retry.';
+        _isLoading = false;
+      });
     }
   }
 
@@ -135,6 +142,41 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 RoleBadge(role: user?.role ?? 'EXECUTIVE'),
               ],
             ),
+            if (_fetchError != null) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.dangerBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: AppColors.danger,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _fetchError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _loadData,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (_overdueFollowups.isNotEmpty) ...[
               const SizedBox(height: 16),
               InkWell(

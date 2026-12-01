@@ -32,6 +32,7 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
   List<InternalComment> _comments = const [];
   List<LeadStageTask> _tasks = const [];
   bool _isLoading = true;
+  String? _fetchError;
   bool _isAddingComment = false;
   bool _isUpdatingStage = false;
   int? _togglingTaskId;
@@ -49,6 +50,7 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
   }
 
   Future<void> _fetchLeadData() async {
+    setState(() => _fetchError = null);
     final repo = ref.read(leadRepositoryProvider);
     try {
       final lead = await repo.getLeadById(widget.leadId);
@@ -74,13 +76,16 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
-      await AppFeedback.showAlert(
-        context,
-        title: 'Failed to Load Lead',
-        message: e.message,
-        type: FeedbackType.error,
-      );
+      setState(() {
+        _fetchError = e.message;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _fetchError = 'Unable to load lead details.';
+        _isLoading = false;
+      });
     }
   }
 
@@ -100,7 +105,25 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
 
   Future<void> _openEmail(String email) async {
     final uri = Uri(scheme: 'mailto', path: email);
-    await launchUrl(uri);
+    try {
+      final launched = await launchUrl(uri);
+      if (!launched && mounted) {
+        await AppFeedback.showAlert(
+          context,
+          title: 'Email Unavailable',
+          message: 'No email application is configured on this device.',
+          type: FeedbackType.warning,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      await AppFeedback.showAlert(
+        context,
+        title: 'Email Unavailable',
+        message: 'Could not open an email application on this device.',
+        type: FeedbackType.warning,
+      );
+    }
   }
 
   void _openIcpSheet() {
@@ -283,11 +306,54 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
           SizedBox(width: 4),
         ],
       ),
-      body: _isLoading || _lead == null
+      body: _isLoading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.primary),
             )
-          : RefreshIndicator(
+          : _lead == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          size: 48,
+                          color: AppColors.danger,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Failed to Load Lead',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _fetchError ?? 'Lead details are currently unavailable.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            setState(() => _isLoading = true);
+                            _fetchLeadData();
+                          },
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
               color: AppColors.primary,
               onRefresh: _fetchLeadData,
               child: ListView(
@@ -836,14 +902,19 @@ class _LeadDetailScreenState extends ConsumerState<LeadDetailScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          c.author.displayName,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                        Expanded(
+                          child: Text(
+                            c.author.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           AppFormatters.timeAgo(c.createdAt),
                           style: const TextStyle(
@@ -905,6 +976,8 @@ class _ActionPill extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

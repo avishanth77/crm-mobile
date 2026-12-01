@@ -11,10 +11,24 @@ class NotificationRepository {
   List<dynamic> _extractList(dynamic raw) {
     if (raw is List) return raw;
     if (raw is Map) {
-      if (raw['results'] is List) return raw['results'] as List;
-      if (raw['data'] is List) return raw['data'] as List;
+      for (final key in const ['results', 'notifications', 'items']) {
+        if (raw[key] is List) return raw[key] as List;
+      }
+      final data = raw['data'];
+      if (data is List) return data;
+      if (data is Map) {
+        for (final key in const ['results', 'notifications', 'items']) {
+          if (data[key] is List) return data[key] as List;
+        }
+      }
     }
     return const [];
+  }
+
+  int? _parseCount(dynamic value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim());
+    return null;
   }
 
   Future<List<AppNotification>> getNotifications() async {
@@ -24,8 +38,8 @@ class NotificationRepository {
         queryParameters: const {'ordering': '-created_at'},
       );
       return _extractList(response.data)
-          .whereType<Map<String, dynamic>>()
-          .map(AppNotification.fromJson)
+          .whereType<Map>()
+          .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     } catch (e) {
       throw ApiException.fromDioError(e);
@@ -34,10 +48,23 @@ class NotificationRepository {
 
   Future<int> getUnreadCount() async {
     try {
-      final response = await _dio.get<Map<String, dynamic>>(
+      final response = await _dio.get<dynamic>(
         ApiConstants.notificationsUnreadCount,
       );
-      return (response.data?['count'] as num?)?.toInt() ?? 0;
+      final raw = response.data;
+      final direct = _parseCount(raw);
+      if (direct != null) return direct;
+      if (raw is Map) {
+        final payload = raw['data'] is Map ? raw['data'] as Map : raw;
+        final count = _parseCount(
+          payload['count'] ??
+              payload['unread_count'] ??
+              raw['count'] ??
+              raw['unread_count'],
+        );
+        if (count != null) return count;
+      }
+      return 0;
     } catch (_) {
       return 0;
     }

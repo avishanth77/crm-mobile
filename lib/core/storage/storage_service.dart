@@ -10,7 +10,6 @@ class StorageService {
   }) : _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _secureStorage;
-  String? _cachedBaseUrl;
   String? _cachedAccessToken;
   String? _cachedRefreshToken;
 
@@ -33,8 +32,15 @@ class StorageService {
   Future<void> _writeSecure(String key, String value) async {
     try {
       await _secureStorage.write(key: key, value: value);
+      // Remove any legacy/fallback plaintext copy once secure storage succeeds.
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(key);
+      } catch (_) {}
+      return;
     } catch (_) {
-      // Ignore secure storage write failures and persist via SharedPreferences fallback.
+      // Fall back to SharedPreferences only when secure storage fails
+      // (e.g., WebCrypto OperationError on Flutter Web or corrupted keystore).
     }
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -127,34 +133,19 @@ class StorageService {
     await prefs.setBool(StorageKeys.biometricsEnabled, enabled);
   }
 
-  Future<String> getApiBaseUrl() async {
-    if (_cachedBaseUrl != null) return _cachedBaseUrl!;
-
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(StorageKeys.serverUrl);
-    if (saved != null && saved.trim().isNotEmpty) {
-      final sanitized = saved.trim().replaceAll(RegExp(r'/+$'), '');
-      // Auto-upgrade legacy local dev URLs to live Render backend
-      if (sanitized == 'http://localhost:8000' ||
-          sanitized == 'http://10.0.2.2:8000' ||
-          sanitized == 'http://192.168.1.36:8000' ||
-          sanitized.contains('10.0.2.2')) {
-        _cachedBaseUrl = ApiConstants.liveServerUrl;
-        await prefs.setString(StorageKeys.serverUrl, _cachedBaseUrl!);
-        return _cachedBaseUrl!;
-      }
-      _cachedBaseUrl = sanitized;
-      return _cachedBaseUrl!;
+  /// Returns the validated production API base URL configured via environment.
+  static String get resolvedBaseUrl {
+    final sanitized = ApiConstants.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.tryParse(sanitized);
+    if (uri != null &&
+        uri.hasScheme &&
+        uri.scheme.toLowerCase() == 'https' &&
+        uri.hasAuthority &&
+        uri.host.isNotEmpty) {
+      return sanitized;
     }
-
-    _cachedBaseUrl = ApiConstants.liveServerUrl;
-    return _cachedBaseUrl!;
+    return 'https://ai-powered-crm-uhrh.onrender.com';
   }
 
-  Future<void> setApiBaseUrl(String url) async {
-    final sanitized = url.trim().replaceAll(RegExp(r'/+$'), '');
-    _cachedBaseUrl = sanitized.isEmpty ? ApiConstants.liveServerUrl : sanitized;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(StorageKeys.serverUrl, _cachedBaseUrl!);
-  }
+  Future<String> getApiBaseUrl() async => resolvedBaseUrl;
 }

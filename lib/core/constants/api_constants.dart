@@ -2,9 +2,11 @@
 class ApiConstants {
   ApiConstants._();
 
-  static const String liveServerUrl = 'https://ai-powered-crm-uhrh.onrender.com';
-  static const String defaultLanIp = '192.168.1.36';
-  static const String defaultPort = '8000';
+  /// Production API base URL, configurable at build time via `--dart-define=API_BASE_URL=...`.
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://ai-powered-crm-uhrh.onrender.com',
+  );
 
   static const Duration connectTimeout = Duration(seconds: 30);
   static const Duration receiveTimeout = Duration(seconds: 30);
@@ -58,6 +60,5 @@ class StorageKeys {
   static const String accessToken = 'crm_access_token';
   static const String refreshToken = 'crm_refresh_token';
   static const String userData = 'crm_user_data';
-  static const String serverUrl = 'crm_server_url';
   static const String biometricsEnabled = 'crm_biometrics_enabled';
 }

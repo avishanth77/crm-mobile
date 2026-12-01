@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/network/api_exception.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/notification_model.dart';
@@ -30,7 +31,8 @@ class _NotificationsSheetState extends ConsumerState<NotificationsSheet> {
     if (!item.isRead) {
       await ref.read(notificationsProvider.notifier).markAsRead(item.id);
     }
-    if (item.entityType == 'lead' &&
+    final entityType = item.entityType?.toLowerCase();
+    if (entityType == 'lead' &&
         item.entityId != null &&
         widget.onSelectLead != null) {
       final leadId = int.tryParse(item.entityId!);
@@ -45,15 +47,17 @@ class _NotificationsSheetState extends ConsumerState<NotificationsSheet> {
   Widget build(BuildContext context) {
     final state = ref.watch(notificationsProvider);
     final filtered = state.items.where((item) {
+      final entityType = item.entityType?.toLowerCase() ?? '';
+      final notifType = item.notificationType.toUpperCase();
       if (_filter == 'TASKS') {
-        return item.notificationType.startsWith('FOLLOW_UP') ||
-            item.entityType == 'followup' ||
+        return notifType.startsWith('FOLLOW_UP') ||
+            entityType == 'followup' ||
+            entityType == 'follow_up' ||
             item.title.toLowerCase().contains('follow-up') ||
             item.title.toLowerCase().contains('task');
       }
       if (_filter == 'LEADS') {
-        return item.notificationType.startsWith('LEAD') ||
-            item.entityType == 'lead';
+        return notifType.startsWith('LEAD') || entityType == 'lead';
       }
       return true;
     }).toList();
@@ -112,15 +116,25 @@ class _NotificationsSheetState extends ConsumerState<NotificationsSheet> {
                 if (state.unreadCount > 0)
                   TextButton(
                     onPressed: () async {
-                      await ref
-                          .read(notificationsProvider.notifier)
-                          .markAllAsRead();
-                      if (!context.mounted) return;
-                      AppFeedback.showToast(
-                        context,
-                        'All notifications marked as read',
-                        type: FeedbackType.success,
-                      );
+                      try {
+                        await ref
+                            .read(notificationsProvider.notifier)
+                            .markAllAsRead();
+                        if (!context.mounted) return;
+                        AppFeedback.showToast(
+                          context,
+                          'All notifications marked as read',
+                          type: FeedbackType.success,
+                        );
+                      } on ApiException catch (e) {
+                        if (!context.mounted) return;
+                        await AppFeedback.showAlert(
+                          context,
+                          title: 'Action Failed',
+                          message: e.message,
+                          type: FeedbackType.error,
+                        );
+                      }
                     },
                     child: const Text(
                       'Mark Read',
@@ -190,30 +204,72 @@ class _NotificationsSheetState extends ConsumerState<NotificationsSheet> {
             ),
           ),
           const Divider(),
+          if (state.errorMessage != null)
+            Container(
+              color: AppColors.dangerBg,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    size: 18,
+                    color: AppColors.danger,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      state.errorMessage!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        ref.read(notificationsProvider.notifier).fetchAll(),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: state.isLoading
                 ? const Center(
                     child: CircularProgressIndicator(color: AppColors.primary),
                   )
                 : filtered.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.notifications_off_outlined,
                               size: 40,
                               color: AppColors.textMuted,
                             ),
-                            SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             Text(
-                              'No Notifications',
-                              style: TextStyle(
+                              state.errorMessage != null
+                                  ? 'Could Not Load Notifications'
+                                  : 'No Notifications',
+                              style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
                               ),
                             ),
+                            if (state.errorMessage != null) ...[
+                              const SizedBox(height: 12),
+                              ElevatedButton.icon(
+                                onPressed: () => ref
+                                    .read(notificationsProvider.notifier)
+                                    .fetchAll(),
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Retry'),
+                              ),
+                            ],
                           ],
                         ),
                       )
@@ -257,6 +313,7 @@ class _NotificationsSheetState extends ConsumerState<NotificationsSheet> {
                                         ),
                                       ),
                                     ),
+                                    const SizedBox(width: 8),
                                     Text(
                                       AppFormatters.timeAgo(item.createdAt),
                                       style: const TextStyle(

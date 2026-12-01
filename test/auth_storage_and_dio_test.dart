@@ -51,8 +51,56 @@ class _FailingSecureStorage extends FlutterSecureStorage {
   }
 }
 
+class _WorkingSecureStorage extends FlutterSecureStorage {
+  final Map<String, String> _store = {};
+
+  @override
+  Future<String?> read({
+    required String key,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async =>
+      _store[key];
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (value == null) {
+      _store.remove(key);
+    } else {
+      _store[key] = value;
+    }
+  }
+
+  @override
+  Future<void> delete({
+    required String key,
+    IOSOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    MacOsOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    _store.remove(key);
+  }
+}
+
 class _StubAdapter implements HttpClientAdapter {
   RequestOptions? lastOptions;
+  int statusCode = 200;
 
   @override
   Future<ResponseBody> fetch(
@@ -62,8 +110,8 @@ class _StubAdapter implements HttpClientAdapter {
   ) async {
     lastOptions = options;
     return ResponseBody.fromString(
-      jsonEncode({'ok': true}),
-      200,
+      jsonEncode({'ok': statusCode < 400}),
+      statusCode,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
       },
@@ -111,6 +159,38 @@ void main() {
       expect(await freshStorage.getAccessToken(), isNull);
       expect(await freshStorage.getRefreshToken(), isNull);
     });
+
+    test('does not persist plaintext tokens in SharedPreferences when secure storage works', () async {
+      SharedPreferences.setMockInitialValues({
+        StorageKeys.accessToken: 'stale-plaintext-access',
+        StorageKeys.refreshToken: 'stale-plaintext-refresh',
+      });
+      final secure = _WorkingSecureStorage();
+      final storage = StorageService(secureStorage: secure);
+
+      await storage.saveTokens(
+        accessToken: 'secure-access',
+        refreshToken: 'secure-refresh',
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(StorageKeys.accessToken), isNull);
+      expect(prefs.getString(StorageKeys.refreshToken), isNull);
+      expect(await storage.getAccessToken(), 'secure-access');
+      expect(await storage.getRefreshToken(), 'secure-refresh');
+    });
+  });
+
+  group('StorageService.resolvedBaseUrl', () {
+    test('returns a valid HTTPS production base URL', () async {
+      final storage = StorageService(secureStorage: _WorkingSecureStorage());
+      final url = await storage.getApiBaseUrl();
+
+      final uri = Uri.parse(url);
+      expect(uri.scheme, 'https');
+      expect(uri.host, isNotEmpty);
+      expect(url.endsWith('/'), isFalse);
+    });
   });
 
   group('DioClient request interceptor', () {
@@ -143,6 +223,27 @@ void main() {
       await client.dio.get<Map<String, dynamic>>(ApiConstants.me);
 
       expect(adapter.lastOptions?.headers['Authorization'], 'Bearer jwt-token');
+    });
+
+    test('calls onSessionExpired and clears auth data on 401 without refresh token', () async {
+      final storage = StorageService(secureStorage: _WorkingSecureStorage());
+      await storage.saveAccessToken('expired-access');
+
+      var expiredCalled = false;
+      final adapter = _StubAdapter()..statusCode = 401;
+      final client = DioClient(
+        storageService: storage,
+        onSessionExpired: () => expiredCalled = true,
+      );
+      client.dio.httpClientAdapter = adapter;
+
+      await expectLater(
+        client.dio.get<Map<String, dynamic>>(ApiConstants.me),
+        throwsA(isA<DioException>()),
+      );
+
+      expect(expiredCalled, isTrue);
+      expect(await storage.getAccessToken(), isNull);
     });
   });
 }

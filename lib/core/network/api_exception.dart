@@ -31,21 +31,21 @@ class ApiException implements Exception {
           );
         case DioExceptionType.connectionError:
           return ApiException(
-            'Cannot reach the CRM server. Please check your network or server URL.',
+            'Unable to connect. Please check your internet connection and try again.',
             statusCode: status,
           );
         default:
           final detail = error.message ?? error.error?.toString();
           if (detail != null && detail.contains('XMLHttpRequest')) {
             return ApiException(
-              'Network or server error (CORS/connection blocked). The Render server may be waking up or returned an error. Please try again.',
+              'Unable to reach the service right now. Please try again in a moment.',
               statusCode: status,
             );
           }
           return ApiException(
             detail ??
                 (status != null
-                    ? 'Server returned status $status.'
+                    ? 'Request failed (status $status). Please try again.'
                     : 'Network error: could not complete request. Please try again.'),
             statusCode: status,
           );

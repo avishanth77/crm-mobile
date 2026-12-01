@@ -26,7 +26,6 @@ final Provider<DioClient> dioClientProvider = Provider<DioClient>((ref) {
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(
     dio: ref.watch(dioClientProvider).dio,
-    storageService: ref.watch(storageServiceProvider),
   );
 });
 

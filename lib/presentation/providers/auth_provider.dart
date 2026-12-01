@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
-import '../../core/constants/api_constants.dart';
 import '../../core/storage/storage_service.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -9,14 +8,12 @@ import 'core_providers.dart';
 class AuthState {
   final AppUser? user;
   final bool isLoading;
-  final String serverUrl;
   final bool isBiometricsSupported;
   final bool isBiometricsEnabled;
 
   const AuthState({
     this.user,
     this.isLoading = true,
-    this.serverUrl = ApiConstants.liveServerUrl,
     this.isBiometricsSupported = false,
     this.isBiometricsEnabled = false,
   });
@@ -27,14 +24,12 @@ class AuthState {
     AppUser? user,
     bool clearUser = false,
     bool? isLoading,
-    String? serverUrl,
     bool? isBiometricsSupported,
     bool? isBiometricsEnabled,
   }) {
     return AuthState(
       user: clearUser ? null : (user ?? this.user),
       isLoading: isLoading ?? this.isLoading,
-      serverUrl: serverUrl ?? this.serverUrl,
       isBiometricsSupported:
           isBiometricsSupported ?? this.isBiometricsSupported,
       isBiometricsEnabled: isBiometricsEnabled ?? this.isBiometricsEnabled,
@@ -58,7 +53,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> _init() async {
     try {
-      final url = await _storage.getApiBaseUrl();
       bool bioSupported = false;
       try {
         final canCheck = await _localAuth.canCheckBiometrics;
@@ -79,7 +73,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       state = state.copyWith(
         user: restoredUser,
-        serverUrl: url,
         isBiometricsSupported: bioSupported,
         isBiometricsEnabled: bioEnabled,
         isLoading: false,
@@ -144,12 +137,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   void handleSessionExpired() {
     state = state.copyWith(clearUser: true, isLoading: false);
-  }
-
-  Future<void> updateServerUrl(String url) async {
-    await _storage.setApiBaseUrl(url);
-    final updated = await _storage.getApiBaseUrl();
-    state = state.copyWith(serverUrl: updated);
   }
 
   Future<void> toggleBiometrics(bool enabled) async {
